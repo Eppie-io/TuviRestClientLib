@@ -1,35 +1,31 @@
-# This workflow uses actions that are not certified by GitHub.
-# They are provided by a third-party and are governed by
-# separate terms of service, privacy policy, and support
-# documentation.
-
-# This workflow will build, test Desktop application
-# built on .NET Core.
-# To learn how to migrate your existing application to .NET Core,
-# refer to https://docs.microsoft.com/en-us/dotnet/desktop-wpf/migration/convert-project-from-net-framework
-
-name: .NET Core Desktop
+name: Build and Test
 
 on:
   push:
-    branches: [ "main" ]
+    branches:
+      - main
+      - develop/**
+      - release/**
   pull_request:
-    branches: [ "main" ]
+    branches:
+      - main
+      - develop/**
+      - release/**
+
+env:
+  project: source/TuviRestClientLib.sln
+  test-project: source/TuviRestClientLib.sln
+  dotnet-version: 10.x
 
 jobs:
-
   build:
-
     strategy:
       matrix:
         configuration: [Debug, Release]
-
-    runs-on: windows-latest  # For a list of available runner types, refer to
-                             # https://help.github.com/en/actions/reference/workflow-syntax-for-github-actions#jobsjob_idruns-on
-
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
     env:
-      Solution_Name: source/TuviRestClientLib.sln
-      Test_Path: source/TuviRestClientLib.sln
+      configuration: ${{ matrix.configuration }}
  
     steps:
     - name: Checkout
@@ -38,28 +34,18 @@ jobs:
         fetch-depth: 0
         submodules: recursive
 
-    # Install the .NET Core workload
-    - name: Install .NET Core
+    - name: Setup dotnet
       uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
       with:
-        dotnet-version: 9.0.x
+        dotnet-version: 10.x
 
-    # Add  MSBuild to the PATH: https://github.com/microsoft/setup-msbuild
-    - name: Setup MSBuild.exe
-      uses: microsoft/setup-msbuild@30375c66a4eea26614e0d39710365f22f8b0af57 # v3.0.0
-
-    # Restore the application to populate the obj folder with RuntimeIdentifiers
-    - name: Restore the application
-      run: msbuild $env:Solution_Name /t:Restore /p:Configuration=$env:Configuration
+    - name: Build
+      run: dotnet build ${{ env.project }} --configuration ${{ env.configuration }}
       env:
         Configuration: ${{ matrix.configuration }}
-        
-    # Build the application 
-    - name: Build the application
-      run: msbuild $env:Solution_Name /p:Configuration=$env:Configuration
-      env:
-        Configuration: ${{ matrix.configuration }}
-        
-    # Execute all unit tests in the solution
+
     - name: Execute unit tests
-      run: dotnet test $env:Test_Path
+      if: env.test-project != ''
+      run: dotnet test ${{ env.test-project }} --configuration ${{ env.configuration }}
+      env:
+        Configuration: ${{ matrix.configuration }}
